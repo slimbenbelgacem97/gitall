@@ -1,5 +1,7 @@
 # gitall
 
+[![CI](https://github.com/slimbenbelgacem97/gitall/actions/workflows/ci.yml/badge.svg)](https://github.com/slimbenbelgacem97/gitall/actions/workflows/ci.yml)
+
 `gitall` runs Git operations across immediate child repositories from the folder where you run it. It provides matching PowerShell and Bash interfaces, with no third-party runtime dependencies.
 
 For example, if your workspace looks like this, run `gitall` from `my-project`:
