@@ -24,12 +24,13 @@ EOF
 gitall pull - Pull latest changes across repositories
 
 Usage:
-  gitall pull [-s | --select] [repo ...]
+  gitall pull [-s | --select] [-p | --parallel | --seq | --sequential] [repo ...]
 
 Examples:
   gitall pull
   gitall pull api web
   gitall pull -s
+  gitall pull --parallel
 EOF
             ;;
         fetch)
@@ -38,7 +39,7 @@ EOF
 gitall fetch - Fetch all remotes and prune deleted branches
 
 Usage:
-  gitall fetch [-s | --select] [repo ...]
+  gitall fetch [-s | --select] [-p | --parallel | --seq | --sequential] [repo ...]
 
 Examples:
   gitall fetch
@@ -52,7 +53,7 @@ EOF
 gitall checkout - Switch repositories to an existing branch
 
 Usage:
-  gitall checkout <branch> [-s | --select] [repo ...]
+  gitall checkout <branch> [-s | --select] [-p | --parallel | --seq | --sequential] [repo ...]
 
 Examples:
   gitall checkout main
@@ -66,11 +67,21 @@ EOF
 gitall create - Create and switch to a new branch
 
 Usage:
-  gitall create <branch> [-s | --select] [repo ...]
+  gitall create <branch> [-s | --select] [-p | --parallel | --seq | --sequential] [repo ...]
 
 Examples:
   gitall create feature/auth
   gitall create hotfix/api Api Web
+EOF
+            ;;
+        config)
+            cat <<'EOF'
+
+gitall config - View or update global configuration in ~/.gitallconfig
+
+Usage:
+  gitall config
+  gitall config parallel true|false
 EOF
             ;;
         *)
@@ -79,7 +90,8 @@ EOF
 gitall - Run Git commands across repositories in the current project folder
 
 Usage:
-  gitall <command> [arguments] [repo ...] [-s | --select] [-h | --help]
+  gitall <command> [arguments] [repo ...] [-s | --select] [-p | --parallel | --seq | --sequential] [-h | --help]
+  gitall config [parallel true|false]
 
 Commands:
   list, ls               List repository branch and status
@@ -87,6 +99,7 @@ Commands:
   fetch                  Fetch remotes and prune deleted branches
   checkout <branch>      Switch to an existing branch
   create <branch>        Create and switch to a new branch
+  config                 View or update global configuration
   help [command]         Show help
 
 Examples:
@@ -94,6 +107,9 @@ Examples:
   gitall pull api web
   gitall checkout main -s
   gitall create feature/auth Api
+  gitall pull --parallel
+  gitall pull --sequential
+  gitall config parallel true
   gitall checkout --help
 EOF
             ;;

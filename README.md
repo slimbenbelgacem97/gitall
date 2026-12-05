@@ -48,6 +48,9 @@ That's it! 🎉
 | 📋 Repository listing | List repositories, branches, and working-tree status |
 | 🔄 Pull & Fetch | Update every repository or selected repositories |
 | 🌿 Branch management | Checkout existing branches or create new ones |
+| ⚡ Parallel execution | Run repository operations concurrently or sequentially |
+| 📊 Progress reporting | Show per-repository status, duration, and exit code |
+| ⚙️ Global configuration | Set parallel execution as the default in `~/.gitallconfig` |
 | 🎯 Interactive selection | Select repositories using `fzf` or a numbered prompt |
 | 📁 Direct targeting | Target repositories directly by folder name |
 | ⌨️ Tab completion | Bash and PowerShell tab completion |
@@ -196,9 +199,35 @@ You can limit an operation to named repositories or choose them interactively:
 ```bash
 gitall pull Api
 gitall pull -s
+gitall pull --parallel
 ```
 
 > ⚠️ **Important:** `pull` can change files in each repository. Check the list first and make sure you are ready to update them.
+
+## ⚡ Execution Modes
+
+`pull`, `fetch`, `checkout`, and `create` run sequentially by default. Force parallel or sequential execution for an individual command:
+
+```bash
+gitall pull --parallel
+gitall fetch -p
+gitall checkout main --sequential
+gitall create feature/auth --seq Api Web
+```
+
+Parallel execution buffers output by repository so it cannot interleave. Both modes show a banner and a completion line with each repository's status, elapsed time, and exit code. The command returns a failure status if any repository operation fails.
+
+Set parallel execution as the global default, or restore sequential execution:
+
+```bash
+gitall config parallel true
+gitall config
+# parallel=true
+
+gitall config parallel false
+```
+
+The global setting is stored in `~/.gitallconfig` and shared by Bash and PowerShell. `--parallel` / `-p` and `--sequential` / `--seq` override it for one command. `gitall list` keeps its table output and does not use the execution mode.
 
 For all available commands and options:
 
@@ -289,6 +318,7 @@ Get help for all commands or individual operations:
 gitall --help
 gitall checkout --help
 gitall pull -h
+gitall config
 ```
 
 ---
@@ -321,7 +351,7 @@ It suggests:
 
 ### Bash
 
-Source `bash/gitall-completion.bash`, or run `install.sh` and source the installed completion file.
+Source `bash/gitall-completion.bash`, or run `install.sh` and source the installed completion file. Completion includes execution mode flags and the `config` command's `parallel`, `true`, and `false` values.
 
 ---
 

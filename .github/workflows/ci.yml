@@ -33,6 +33,11 @@ jobs:
           }
           Push-Location test-workspace
           gitall list
+          gitall config parallel true
+          if ((gitall fetch) -ne 0) { throw 'Default parallel fetch failed' }
+          if ((gitall fetch --sequential) -ne 0) { throw 'Sequential fetch override failed' }
+          gitall config parallel false
+          if ((gitall fetch -p) -ne 0) { throw 'Parallel fetch override failed' }
           gitall fetch
           gitall create feature-ci
           gitall checkout main
@@ -65,6 +70,12 @@ jobs:
           done
           cd test-workspace
           gitall list
+          gitall config parallel true
+          gitall config | grep -q '^parallel=true$'
+          gitall fetch
+          gitall fetch --sequential
+          gitall config parallel false
+          gitall fetch -p
           gitall fetch
           gitall create feature-ci
           gitall checkout main
