@@ -1,4 +1,5 @@
 function Invoke-GitAllPull {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '')]
     param([System.IO.DirectoryInfo[]]$Repositories)
     $failed = $false
     foreach ($repo in $Repositories) {

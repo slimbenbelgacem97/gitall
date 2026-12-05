@@ -3,7 +3,13 @@ Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'commands') -Filter '*.ps1' 
     ForEach-Object { . $_.FullName }
 
 function gitall {
+    <#
+    .SYNOPSIS
+    Runs Git operations across immediate child repositories.
+    #>
     [CmdletBinding()]
+    [OutputType([int])]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '')]
     param(
         [Parameter(Position = 0)]
         [string]$Action = 'help',
@@ -117,6 +123,7 @@ function gitall {
 Register-ArgumentCompleter -CommandName gitall -ScriptBlock {
     param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
 
+    $null = $commandName, $parameterName, $fakeBoundParameters
     $elements = @($commandAst.CommandElements)
     $words = @($elements | ForEach-Object { $_.Extent.Text.Trim("'`"") })
 

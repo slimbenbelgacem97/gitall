@@ -1,4 +1,5 @@
 function Invoke-GitAllList {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '')]
     param([System.IO.DirectoryInfo[]]$Repositories)
 
     Write-Host "`nRepositories in '$((Get-Item .).Name)' ($($Repositories.Count) shown):" -ForegroundColor Yellow

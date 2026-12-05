@@ -1,4 +1,5 @@
 function Invoke-GitAllCreate {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '')]
     param(
         [string]$Branch,
         [System.IO.DirectoryInfo[]]$Repositories
