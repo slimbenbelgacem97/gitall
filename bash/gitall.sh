@@ -9,17 +9,16 @@ _gitall_repositories() {
     done
 }
 
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 COMMANDS_DIR="$SCRIPT_DIR/commands"
 [ -d "$COMMANDS_DIR" ] || COMMANDS_DIR="${HOME}/.local/share/gitall/commands"
 for command_file in "$COMMANDS_DIR"/*.sh; do
+    # shellcheck disable=SC1090
     [ -f "$command_file" ] && . "$command_file"
 done
 
 _gitall_select() {
-    local prompt input index count i
-    count=0
-    local choices=""
+    local input index i
 
     if command -v fzf >/dev/null 2>&1; then
         printf '%s\n' "$@" | fzf --multi --prompt='Select repos (TAB to mark, ENTER to run) > '
@@ -69,7 +68,6 @@ gitall() {
         *) printf "Error: Unknown command '%s'. Run 'gitall --help' to see available commands.\n" "$action" >&2; return 2 ;;
     esac
 
-    local remaining=""
     local -a repos=()
     local -a direct=()
 
