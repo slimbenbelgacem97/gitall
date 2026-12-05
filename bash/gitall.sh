@@ -262,6 +262,173 @@ _gitall_config() {
     printf 'Set parallel=%s in %s\n' "$value" "$config_file"
 }
 
+_gitall_start_live_repo() {
+    local index=$1
+    shift
+    local -a arguments=("$@")
+    if [ "${arguments[0]}" = pull ] || [ "${arguments[0]}" = fetch ]; then
+        arguments+=(--progress)
+    fi
+
+    live_started[index]=$SECONDS
+    live_states[index]=RUNNING
+    (
+        if git -C "${live_repos[$index]}" "${arguments[@]}" > "$live_temp_dir/$index.out" 2>&1; then
+            rc=0
+        else
+            rc=$?
+        fi
+        printf '%s\n' "$rc" > "$live_temp_dir/$index.status"
+    ) &
+    live_pids[index]=$!
+}
+
+_gitall_render_live_rows() {
+    local repo_count=$1
+    local name_width=$2
+    local frame=$3
+    local index percent filled bar status stage elapsed spinner line
+    local -a spinners=('|' '/' '-' "\\")
+
+    for ((index = 0; index < repo_count; index++)); do
+        percent=${live_percents[$index]:-}
+        filled=0
+        bar='----------'
+        if [ -n "$percent" ]; then
+            filled=$((percent * 10 / 100))
+            [ "$filled" -le 10 ] || filled=10
+            bar=$(printf '%*s' "$filled" '' | tr ' ' '#')
+            bar=$(printf '%-10s' "$bar" | tr ' ' '-')
+            percent=$(printf '%3s' "$percent")
+        else
+            percent=' --'
+        fi
+
+        status=${live_states[$index]}
+        if [ "$status" = RUNNING ]; then
+            if [ "${live_operations[0]}" = fetch ] || [ "${live_operations[0]}" = pull ]; then
+                stage=${live_stages[$index]:-}
+                if [ -n "$stage" ]; then
+                    status="$stage ${spinners[$frame]}"
+                elif [ "${live_operations[0]}" = fetch ]; then
+                    status="FETCHING ${spinners[$frame]}"
+                else
+                    status="PULLING ${spinners[$frame]}"
+                fi
+            else
+                spinner=${spinners[$frame]}
+                status="RUNNING $spinner"
+            fi
+        fi
+        elapsed=0
+        if [ "${live_states[$index]}" = RUNNING ]; then
+            elapsed=$((SECONDS - live_started[index]))
+        elif [ "${live_states[$index]}" = SUCCESS ] || [ "${live_states[$index]}" = FAILED ]; then
+            elapsed=${live_durations[$index]}
+        fi
+        if [ "${live_states[$index]}" = SUCCESS ] || [ "${live_states[$index]}" = FAILED ]; then
+            line=$(printf '%-*s [%s] %s%% %s (%ds, exit %s)' "$name_width" "${live_repos[$index]}" "$bar" "$percent" "$status" "$elapsed" "${live_exits[$index]}")
+        else
+            line=$(printf '%-*s [%s] %s%% %s (%ds)' "$name_width" "${live_repos[$index]}" "$bar" "$percent" "$status" "$elapsed")
+        fi
+        printf '\r\033[2K%s\n' "$line"
+    done
+}
+
+_gitall_run_live() {
+    local parallel=$1 temp_dir=$2
+    shift 2
+    local -a live_repos=() git_args=() live_operations=() live_pids=() live_started=()
+    local -a live_states=() live_percents=() live_stages=() live_durations=() live_exits=()
+    local live_temp_dir=$temp_dir
+    local repo index name_width=1 pending completed=0 failed=false next_sequential=0 found
+    local rc elapsed progress_line percent stage frame=0
+
+    while [ "$#" -gt 0 ] && [ "$1" != -- ]; do
+        live_repos+=("$1")
+        shift
+    done
+    [ "$#" -gt 0 ] && shift
+    git_args=("$@")
+    live_operations=("${git_args[0]}")
+
+    for ((index = 0; index < ${#live_repos[@]}; index++)); do
+        live_states[index]=WAITING
+        live_percents[index]=''
+        live_stages[index]=''
+        live_durations[index]=0
+        live_exits[index]=''
+        live_pids[index]=''
+        [ "${#live_repos[$index]}" -le "$name_width" ] || name_width=${#live_repos[$index]}
+    done
+
+    if [ "$parallel" = true ]; then
+        for ((index = 0; index < ${#live_repos[@]}; index++)); do
+            _gitall_start_live_repo "$index" "${git_args[@]}"
+        done
+    else
+        _gitall_start_live_repo 0 "${git_args[@]}"
+        next_sequential=1
+    fi
+
+    printf '\033[?25l'
+    _gitall_render_live_rows "${#live_repos[@]}" "$name_width" "$frame"
+    pending=${#live_repos[@]}
+    while [ "$pending" -gt 0 ]; do
+        found=false
+        for ((index = 0; index < ${#live_repos[@]}; index++)); do
+            [ -n "${live_pids[$index]}" ] || continue
+            if [ -f "$live_temp_dir/$index.status" ]; then
+                wait "${live_pids[$index]}"
+                rc=$(cat "$live_temp_dir/$index.status")
+                elapsed=$((SECONDS - live_started[index]))
+                live_durations[index]=$elapsed
+                live_exits[index]=$rc
+                if [ "$rc" -eq 0 ]; then
+                    live_states[index]=SUCCESS
+                    live_percents[index]=100
+                else
+                    live_states[index]=FAILED
+                    failed=true
+                fi
+                live_pids[index]=''
+                pending=$((pending - 1))
+                found=true
+                if [ "$parallel" != true ] && [ "$next_sequential" -lt "${#live_repos[@]}" ]; then
+                    _gitall_start_live_repo "$next_sequential" "${git_args[@]}"
+                    next_sequential=$((next_sequential + 1))
+                fi
+            elif [ "${live_operations[0]}" = fetch ] || [ "${live_operations[0]}" = pull ]; then
+                progress_line=$(LC_ALL=C tr '\r' '\n' < "$live_temp_dir/$index.out" | grep -E '[0-9]{1,3}%' | tail -n 1 || true)
+                percent=$(printf '%s\n' "$progress_line" | grep -oE '[0-9]{1,3}%' | tail -n 1 | tr -d '%' || true)
+                if [ -n "$percent" ]; then
+                    live_percents[index]=$percent
+                    stage=$(printf '%s\n' "$progress_line" | sed -E 's/[[:space:]]*[0-9]{1,3}%.*$//' | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')
+                    live_stages[index]=$stage
+                fi
+            fi
+        done
+
+        printf '\033[%dA' "${#live_repos[@]}"
+        frame=$(((frame + 1) % 4))
+        _gitall_render_live_rows "${#live_repos[@]}" "$name_width" "$frame"
+        if [ "$pending" -gt 0 ] && [ "$found" != true ]; then
+            sleep 0.1
+        fi
+    done
+    printf '\033[?25h'
+
+    for ((index = 0; index < ${#live_repos[@]}; index++)); do
+        if [ -s "$live_temp_dir/$index.out" ]; then
+            printf '=== %s ===\n' "${live_repos[$index]}"
+            tr '\r' '\n' < "$live_temp_dir/$index.out"
+        fi
+    done
+
+    [ "$failed" = true ] && return 1
+    return 0
+}
+
 _gitall_run() {
     local parallel=$1
     shift
@@ -279,6 +446,13 @@ _gitall_run() {
 
     local temp_dir
     temp_dir=$(mktemp -d "${TMPDIR:-/tmp}/gitall.XXXXXX") || return 1
+    if [ -t 1 ]; then
+        _gitall_run_live "$parallel" "$temp_dir" "${repos[@]}" -- "${git_args[@]}"
+        rc=$?
+        rm -rf "$temp_dir"
+        return "$rc"
+    fi
+
     local -a pids=()
     local -a started=()
 
