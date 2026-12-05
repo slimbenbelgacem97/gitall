@@ -80,7 +80,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 ### Linux and macOS
 
 ```bash
-./install.sh
+bash install.sh
 export PATH="$HOME/.local/bin:$PATH"
 source "$HOME/.local/share/bash-completion/completions/gitall"
 gitall --help
