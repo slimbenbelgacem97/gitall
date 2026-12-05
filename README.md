@@ -1,6 +1,16 @@
 # gitall
 
-`gitall` runs Git operations across immediate child repositories from the current project folder. It provides matching PowerShell and Bash interfaces, with no third-party runtime dependencies.
+`gitall` runs Git operations across immediate child repositories from the folder where you run it. It provides matching PowerShell and Bash interfaces, with no third-party runtime dependencies.
+
+For example, if your workspace looks like this, run `gitall` from `my-project`:
+
+```text
+my-project/
+  Api/       <- Git repository
+  Web/       <- Git repository
+```
+
+From inside `my-project`, run `gitall list`. It finds folders containing a `.git` directory or file. It does not clone repositories, search recursively, or include the current folder itself.
 
 ## Features
 
@@ -26,14 +36,44 @@ git -C Api pull output...
 
 ## Install
 
+You need Git installed because `gitall` runs Git commands for you. `fzf` is optional; without it, interactive selection uses a numbered prompt.
+
+### 1. Install Git and get gitall
+
+If Git is not installed, download it from [git-scm.com](https://git-scm.com/downloads) and follow the installer. Open PowerShell on Windows or Terminal on macOS/Linux, then check that Git is available:
+
+```text
+git --version
+```
+
+You should see a version number. If the command is not recognized, install Git and reopen the terminal.
+
+To keep the source folder in your home directory, run:
+
+```text
+cd $HOME
+git clone https://github.com/slimbenbelgacem97/gitall.git
+cd gitall
+```
+
+If you already downloaded or cloned `gitall`, skip the clone command and use `cd` to move into its folder. Run the install commands below from inside that folder.
+
 ### Windows PowerShell
 
 ```powershell
 .\install.ps1
 Import-Module gitall
+gitall --help
 ```
 
-PowerShell 5.1 and 7+ are supported.
+The installer adds `Import-Module gitall` to your PowerShell profile, so it loads automatically in future sessions. The `Import-Module` command loads it immediately in the current session; `gitall --help` confirms it is ready. PowerShell 5.1 and 7+ are supported.
+
+If PowerShell says that running scripts is disabled, allow scripts for this terminal window only, then retry the installer:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\install.ps1
+```
 
 ### Linux and macOS
 
@@ -41,9 +81,44 @@ PowerShell 5.1 and 7+ are supported.
 ./install.sh
 export PATH="$HOME/.local/bin:$PATH"
 source "$HOME/.local/share/bash-completion/completions/gitall"
+gitall --help
 ```
 
-Add the `source` line to `~/.bashrc` or `~/.zshrc` for persistent Bash completion.
+The `export` and `source` commands make `gitall` and its completion available in the current terminal. To make this permanent, add those two lines to your shell startup file: `~/.bashrc` for Bash on Linux, `~/.bash_profile` for Bash on macOS, or `~/.zshrc` for Zsh. Open a new terminal afterward.
+
+### 2. Run gitall on your repositories
+
+The install location does not determine which repositories `gitall` manages; it scans the folder you run it from. In a new terminal, go to the folder that contains the repositories you want to manage. For example:
+
+```powershell
+Set-Location "C:\work\my-project"
+gitall list
+```
+
+Replace the example path with your own folder. `gitall list` should show the Git repositories directly inside it. If it says no repositories were found, check that you are in the parent folder of your repositories.
+
+## First use
+
+After `gitall list` shows the repositories you expect, you can update remote-tracking information without changing your checked-out files:
+
+```text
+gitall fetch
+```
+
+To pull the current branch in every discovered repository, run:
+
+```text
+gitall pull
+```
+
+You can limit an operation to named repositories or choose them interactively:
+
+```text
+gitall pull Api
+gitall pull -s
+```
+
+`pull` can change files in each repository, so check the list first and make sure you are ready to update them. For all available commands and options, run `gitall --help`.
 
 ## Commands
 
@@ -82,6 +157,8 @@ Runs `git fetch --all --prune` in each repository.
 
 ### `gitall checkout <branch>`
 
+Switches each selected repository to an existing branch. Replace `<branch>` with the branch name; the branch must be available in each repository.
+
 ```text
 gitall checkout main
 gitall checkout develop Workflow Api
@@ -89,6 +166,8 @@ gitall checkout develop -s
 ```
 
 ### `gitall create <branch>`
+
+Creates a new branch and switches to it in each selected repository. The branch name must not already exist in those repositories.
 
 ```text
 gitall create feature/auth
