@@ -283,7 +283,7 @@ _gitall_run() {
     local -a started=()
 
     for ((index = 0; index < ${#repos[@]}; index++)); do
-        started[$index]=$SECONDS
+        started[index]=$SECONDS
         if [ "$parallel" = true ]; then
             (
                 if git -C "${repos[$index]}" "${git_args[@]}" > "$temp_dir/$index.out" 2>&1; then
@@ -293,7 +293,7 @@ _gitall_run() {
                 fi
                 printf '%s\n' "$rc" > "$temp_dir/$index.status"
             ) &
-            pids[$index]=$!
+            pids[index]=$!
         else
             if git -C "${repos[$index]}" "${git_args[@]}" > "$temp_dir/$index.out" 2>&1; then
                 rc=0
@@ -312,7 +312,7 @@ _gitall_run() {
             [ -f "$temp_dir/$index.status" ] || continue
             [ -n "${pids[$index]:-}" ] && wait "${pids[$index]}"
             rc=$(cat "$temp_dir/$index.status")
-            elapsed=$((SECONDS - started[$index]))
+            elapsed=$((SECONDS - started[index]))
             printf '[%d/%d] %s %s (%ds, exit %s)\n' "$((completed + 1))" "${#repos[@]}" \
                 "$( [ "$rc" -eq 0 ] && printf 'SUCCESS' || printf 'FAILED' )" "${repos[$index]}" "$elapsed" "$rc"
             if [ -s "$temp_dir/$index.out" ]; then
@@ -320,7 +320,7 @@ _gitall_run() {
                 cat "$temp_dir/$index.out"
             fi
             [ "$rc" -eq 0 ] || failed=true
-            pids[$index]=""
+            pids[index]=""
             rm -f "$temp_dir/$index.status"
             completed=$((completed + 1))
             pending=$((pending - 1))

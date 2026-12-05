@@ -35,6 +35,10 @@ function gitall {
         return 0
     }
 
+    if ($null -eq $Remaining) {
+        $Remaining = @()
+    }
+
     $parallelOverride = $null
     if ($Parallel) { $parallelOverride = $true }
     if ($Sequential) {
