@@ -49,7 +49,7 @@ That's it! 🎉
 | 🔄 Pull & Fetch | Update every repository or selected repositories |
 | 🌿 Branch management | Checkout existing branches or create new ones |
 | ⚡ Parallel execution | Run repository operations concurrently or sequentially |
-| 📊 Progress reporting | Show per-repository status, duration, and exit code |
+| 📊 Live progress reporting | Show per-repository progress bars, status, duration, and exit code |
 | ⚙️ Global configuration | Set parallel execution as the default in `~/.gitallconfig` |
 | 🎯 Interactive selection | Select repositories using `fzf` or a numbered prompt |
 | 📁 Direct targeting | Target repositories directly by folder name |
@@ -215,7 +215,7 @@ gitall checkout main --sequential
 gitall create feature/auth --seq Api Web
 ```
 
-Parallel execution buffers output by repository so it cannot interleave. Both modes show a banner and a completion line with each repository's status, elapsed time, and exit code. The command returns a failure status if any repository operation fails.
+In an interactive terminal, both modes reserve one live progress row per repository. `fetch` and `pull` rows track Git's progress; `checkout` and `create` show an animated activity indicator. Full Git output and errors are printed below the progress rows when operations finish. When output is redirected (such as in CI), `gitall` uses standard non-animated status lines instead. Parallel output is buffered by repository so it cannot interleave. The command returns a failure status if any repository operation fails.
 
 Set parallel execution as the global default, or restore sequential execution:
 
