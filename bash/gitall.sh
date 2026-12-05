@@ -288,7 +288,7 @@ _gitall_render_live_rows() {
     local name_width=$2
     local frame=$3
     local index percent filled bar status stage elapsed spinner line
-    local -a spinners=('|' '/' '-' '\')
+    local -a spinners=('|' '/' '-' "\\")
 
     for ((index = 0; index < repo_count; index++)); do
         percent=${live_percents[$index]:-}
@@ -322,7 +322,7 @@ _gitall_render_live_rows() {
         fi
         elapsed=0
         if [ "${live_states[$index]}" = RUNNING ]; then
-            elapsed=$((SECONDS - live_started[$index]))
+            elapsed=$((SECONDS - live_started[index]))
         elif [ "${live_states[$index]}" = SUCCESS ] || [ "${live_states[$index]}" = FAILED ]; then
             elapsed=${live_durations[$index]}
         fi
@@ -381,7 +381,7 @@ _gitall_run_live() {
             if [ -f "$live_temp_dir/$index.status" ]; then
                 wait "${live_pids[$index]}"
                 rc=$(cat "$live_temp_dir/$index.status")
-                elapsed=$((SECONDS - live_started[$index]))
+                elapsed=$((SECONDS - live_started[index]))
                 live_durations[index]=$elapsed
                 live_exits[index]=$rc
                 if [ "$rc" -eq 0 ]; then
