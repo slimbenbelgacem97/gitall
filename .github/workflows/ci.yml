@@ -1,0 +1,73 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+      - name: Analyze PowerShell
+        shell: pwsh
+        run: Invoke-ScriptAnalyzer -Path ./powershell -Recurse -EnableExit
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          Import-Module ./powershell/gitall.psd1
+          New-Item -ItemType Directory -Path test-workspace | Out-Null
+          git init --bare test-workspace/origin.git 2>$null
+          foreach ($repo in 'repo-a', 'repo-b') {
+            git init "test-workspace/$repo" 2>$null
+            git -C "test-workspace/$repo" config user.email ci@example.com
+            git -C "test-workspace/$repo" config user.name ci
+            'test' | Set-Content "test-workspace/$repo/README.txt"
+            git -C "test-workspace/$repo" add . 2>$null
+            git -C "test-workspace/$repo" commit -m init 2>$null
+            git -C "test-workspace/$repo" branch -M main 2>$null
+            git -C "test-workspace/$repo" remote add origin "../origin.git"
+            git -C "test-workspace/$repo" push -u origin main 2>$null
+          }
+          Push-Location test-workspace
+          gitall list
+          gitall fetch
+          gitall create feature-ci
+          gitall checkout main
+          gitall pull
+          Pop-Location
+
+  unix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ShellCheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: ShellCheck
+        run: shellcheck bash/*.sh install.sh
+      - name: Smoke test
+        run: |
+          set -e
+          source ./bash/gitall.sh
+          mkdir test-workspace
+          git init --bare test-workspace/origin.git >/dev/null
+          for repo in repo-a repo-b; do
+            git init "test-workspace/$repo" >/dev/null
+            git -C "test-workspace/$repo" config user.email ci@example.com
+            git -C "test-workspace/$repo" config user.name ci
+            echo test > "test-workspace/$repo/README.txt"
+            git -C "test-workspace/$repo" add . >/dev/null
+            git -C "test-workspace/$repo" commit -m init >/dev/null
+            git -C "test-workspace/$repo" branch -M main
+            git -C "test-workspace/$repo" remote add origin "../origin.git"
+            git -C "test-workspace/$repo" push -u origin main >/dev/null
+          done
+          cd test-workspace
+          gitall list
+          gitall fetch
+          gitall create feature-ci
+          gitall checkout main
+          gitall pull
