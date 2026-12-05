@@ -21,7 +21,13 @@ function gitall {
         [switch]$Select,
 
         [Alias('h')]
-        [switch]$Help
+        [switch]$Help,
+
+        [Alias('p')]
+        [switch]$Parallel,
+
+        [Alias('seq')]
+        [switch]$Sequential
     )
 
     if ($Action -in @('-h', '--help')) {
@@ -29,8 +35,33 @@ function gitall {
         return 0
     }
 
+    $parallelOverride = $null
+    if ($Parallel) { $parallelOverride = $true }
+    if ($Sequential) {
+        if ($null -ne $parallelOverride) {
+            Write-Host 'Error: --parallel and --sequential cannot be used together.' -ForegroundColor Red
+            return 2
+        }
+        $parallelOverride = $false
+    }
+
+    while ($Action -in @('-p', '--parallel', '--seq', '--sequential')) {
+        $requestedParallel = $Action -in @('-p', '--parallel')
+        if ($null -ne $parallelOverride -and $parallelOverride -ne $requestedParallel) {
+            Write-Host 'Error: --parallel and --sequential cannot be used together.' -ForegroundColor Red
+            return 2
+        }
+        $parallelOverride = $requestedParallel
+        if ($Remaining.Count -eq 0) {
+            Show-GitAllHelp -Topic 'help'
+            return 2
+        }
+        $Action = $Remaining[0]
+        $Remaining = @($Remaining | Select-Object -Skip 1)
+    }
+
     $normalizedAction = $Action.ToLowerInvariant()
-    $validActions = @('list', 'ls', 'pull', 'fetch', 'checkout', 'create', 'help')
+    $validActions = @('list', 'ls', 'pull', 'fetch', 'checkout', 'create', 'config', 'help')
     if ($normalizedAction -notin $validActions) {
         Write-Host "Error: Unknown command '$Action'. Run 'gitall --help' to see available commands." -ForegroundColor Red
         return 2
@@ -40,6 +71,10 @@ function gitall {
         $topic = if ($Remaining.Count -gt 0) { $Remaining[0] } else { 'help' }
         Show-GitAllHelp -Topic $topic
         return 0
+    }
+
+    if ($normalizedAction -eq 'config') {
+        return Invoke-GitAllConfig -Arguments @($Remaining)
     }
 
     $branch = $null
@@ -58,6 +93,13 @@ function gitall {
         }
         if ($arg -eq '--select') {
             $Select = $true
+        } elseif ($arg -in @('-p', '--parallel', '--seq', '--sequential')) {
+            $requestedParallel = $arg -in @('-p', '--parallel')
+            if ($null -ne $parallelOverride -and $parallelOverride -ne $requestedParallel) {
+                Write-Host 'Error: --parallel and --sequential cannot be used together.' -ForegroundColor Red
+                return 2
+            }
+            $parallelOverride = $requestedParallel
         } elseif ($arg -notin @('-h', '-s')) {
             $directRepos += $arg
         }
@@ -112,11 +154,12 @@ function gitall {
         return Invoke-GitAllList -Repositories $repos
     }
 
+    $parallel = if ($null -ne $parallelOverride) { $parallelOverride } else { Get-GitAllParallelDefault }
     switch ($normalizedAction) {
-        'pull' { return Invoke-GitAllPull -Repositories $repos }
-        'fetch' { return Invoke-GitAllFetch -Repositories $repos }
-        'checkout' { return Invoke-GitAllCheckout -Branch $branch -Repositories $repos }
-        'create' { return Invoke-GitAllCreate -Branch $branch -Repositories $repos }
+        'pull' { return Invoke-GitAllPull -Repositories $repos -Parallel $parallel }
+        'fetch' { return Invoke-GitAllFetch -Repositories $repos -Parallel $parallel }
+        'checkout' { return Invoke-GitAllCheckout -Branch $branch -Repositories $repos -Parallel $parallel }
+        'create' { return Invoke-GitAllCreate -Branch $branch -Repositories $repos -Parallel $parallel }
     }
 }
 
@@ -127,14 +170,27 @@ Register-ArgumentCompleter -CommandName gitall -ScriptBlock {
     $elements = @($commandAst.CommandElements)
     $words = @($elements | ForEach-Object { $_.Extent.Text.Trim("'`"") })
 
-    if ($elements.Count -le 2) {
-        @('list', 'ls', 'pull', 'fetch', 'checkout', 'create', 'help') |
+    if ($elements.Count -le 2 -and -not (
+        $elements.Count -eq 2 -and $words[1] -eq 'config' -and [string]::IsNullOrEmpty($wordToComplete)
+    )) {
+        @('list', 'ls', 'pull', 'fetch', 'checkout', 'create', 'config', 'help', '-p', '--parallel', '--seq', '--sequential') |
             Where-Object { $_ -like "$wordToComplete*" } |
             ForEach-Object { [Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
         return
     }
 
     $action = $words[1].ToLowerInvariant()
+    if ($action -eq 'config') {
+        if ($elements.Count -le 2 -or ($elements.Count -eq 3 -and $words[2] -ne 'parallel')) {
+            @('parallel') | Where-Object { $_ -like "$wordToComplete*" } |
+                ForEach-Object { [Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
+        } elseif ($words.Count -gt 2 -and $words[2] -eq 'parallel') {
+            @('true', 'false') | Where-Object { $_ -like "$wordToComplete*" } |
+                ForEach-Object { [Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
+        }
+        return
+    }
+
     $repos = @(Get-ChildItem -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName '.git') })
 
     if ($action -eq 'checkout' -and $elements.Count -eq 3) {
@@ -146,7 +202,7 @@ Register-ArgumentCompleter -CommandName gitall -ScriptBlock {
         return
     }
 
-    @('-s', '-Select', '-h', '--help') + @($repos.Name) |
+    @('-s', '-Select', '-p', '--parallel', '--seq', '--sequential', '-h', '--help') + @($repos.Name) |
         Where-Object { $_ -like "$wordToComplete*" } |
         ForEach-Object { [Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
 }

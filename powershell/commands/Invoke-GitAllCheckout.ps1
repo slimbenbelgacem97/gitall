@@ -1,15 +1,8 @@
 function Invoke-GitAllCheckout {
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '')]
     param(
         [string]$Branch,
-        [System.IO.DirectoryInfo[]]$Repositories
+        [System.IO.DirectoryInfo[]]$Repositories,
+        [bool]$Parallel
     )
-    $failed = $false
-    foreach ($repo in $Repositories) {
-        Write-Host "`n=== $($repo.Name) ===" -ForegroundColor Cyan
-        git -C $repo.FullName checkout $Branch
-        if ($LASTEXITCODE -ne 0) { $failed = $true }
-    }
-    if ($failed) { return 1 }
-    return 0
+    return Invoke-GitAllOperation -Operation 'checkout' -Branch $Branch -Repositories $Repositories -Parallel $Parallel
 }

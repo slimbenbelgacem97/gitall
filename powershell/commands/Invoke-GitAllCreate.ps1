@@ -1,15 +1,8 @@
 function Invoke-GitAllCreate {
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '')]
     param(
         [string]$Branch,
-        [System.IO.DirectoryInfo[]]$Repositories
+        [System.IO.DirectoryInfo[]]$Repositories,
+        [bool]$Parallel
     )
-    $failed = $false
-    foreach ($repo in $Repositories) {
-        Write-Host "`n=== $($repo.Name) ===" -ForegroundColor Cyan
-        git -C $repo.FullName checkout -b $Branch
-        if ($LASTEXITCODE -ne 0) { $failed = $true }
-    }
-    if ($failed) { return 1 }
-    return 0
+    return Invoke-GitAllOperation -Operation 'create' -Branch $Branch -Repositories $Repositories -Parallel $Parallel
 }

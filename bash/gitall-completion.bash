@@ -6,7 +6,16 @@ _gitall_completions() {
     words=("${COMP_WORDS[@]:1:COMP_CWORD}")
 
     if [ "$COMP_CWORD" -eq 1 ]; then
-        COMPREPLY=( $(compgen -W 'list ls pull fetch checkout create help' -- "$cur") )
+        COMPREPLY=( $(compgen -W 'list ls pull fetch checkout create config help -p --parallel --seq --sequential' -- "$cur") )
+        return
+    fi
+
+    if [ "${COMP_WORDS[1]}" = config ]; then
+        if [ "$COMP_CWORD" -eq 2 ]; then
+            COMPREPLY=( $(compgen -W 'parallel' -- "$cur") )
+        elif [ "$COMP_CWORD" -eq 3 ] && [ "${COMP_WORDS[2]}" = parallel ]; then
+            COMPREPLY=( $(compgen -W 'true false' -- "$cur") )
+        fi
         return
     fi
 
@@ -35,6 +44,6 @@ EOF
         [ -d "$dir" ] || continue
         repos="$repos ${dir%/.git}"
     done
-    COMPREPLY=( $(compgen -W "-s --select -h --help $repos" -- "$cur") )
+    COMPREPLY=( $(compgen -W "-s --select -p --parallel --seq --sequential -h --help $repos" -- "$cur") )
 }
 complete -F _gitall_completions gitall

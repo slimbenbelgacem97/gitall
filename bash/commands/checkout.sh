@@ -1,11 +1,7 @@
 _gitall_checkout() {
+    local parallel=$1
+    shift
     local branch=$1
     shift
-    local repo rc=0
-
-    for repo in "$@"; do
-        printf '\n=== %s ===\n' "$repo"
-        git -C "$repo" checkout "$branch" || rc=1
-    done
-    return "$rc"
+    _gitall_run "$parallel" "$@" -- checkout "$branch"
 }
